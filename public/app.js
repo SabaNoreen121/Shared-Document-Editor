@@ -58,6 +58,7 @@ async function openDocument(id) {
   el("titleInput").value = doc.title;
   el("editor").innerHTML = doc.content;
   el("shareButton").disabled = doc.relation !== "owned";
+  el("deleteDocument").disabled = doc.relation !== "owned";
   el("documentList").querySelectorAll(".document-item").forEach(button =>
     button.classList.toggle("active", button.dataset.id === id));
   state.dirty = false;
@@ -80,7 +81,9 @@ async function saveDocument() {
     });
     state.dirty = false;
     el("saveStatus").textContent = "Saved";
-    loadDocuments(state.documentId);
+    // Refresh only the document list. Reopening the editor would replace
+    // innerHTML and reset the user's caret after every Enter or autosave.
+    await loadDocuments();
   } catch (error) {
     el("saveStatus").textContent = "Could not save";
     toast(error.message);
@@ -94,6 +97,51 @@ function bindEvents() {
   });
   el("titleInput").addEventListener("input", scheduleSave);
   el("editor").addEventListener("input", scheduleSave);
+  el("editor").addEventListener("paste", event => {
+    event.preventDefault();
+    const text = event.clipboardData.getData("text/plain");
+    document.execCommand("insertText", false, text);
+    scheduleSave();
+  });
+  el("editor").addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      clearTimeout(state.saveTimer);
+      saveDocument();
+    }
+  });
+  el("titleInput").addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      clearTimeout(state.saveTimer);
+      saveDocument();
+    }
+  });
+  el("textColor").addEventListener("input", event => {
+    document.execCommand("foreColor", false, event.target.value);
+    scheduleSave();
+  });
+  el("highlightColor").addEventListener("input", event => {
+    document.execCommand("hiliteColor", false, event.target.value);
+    scheduleSave();
+  });
+  el("fontSize").addEventListener("change", event => {
+    if (event.target.value) document.execCommand("fontSize", false, event.target.value);
+    el("editor").focus();
+    scheduleSave();
+  });
+  el("printDocument").addEventListener("click", () => window.print());
+  el("deleteDocument").addEventListener("click", async () => {
+    if (!state.documentId) return;
+    if (!window.confirm("Delete this document permanently?")) return;
+    try {
+      await api(`/api/documents/${state.documentId}`, { method: "DELETE" });
+      state.documentId = null;
+      state.dirty = false;
+      await loadDocuments();
+      toast("Document deleted");
+    } catch (error) { toast(error.message); }
+  });
   document.querySelectorAll("[data-command]").forEach(button =>
     button.addEventListener("mousedown", event => {
       event.preventDefault();
@@ -108,7 +156,17 @@ function bindEvents() {
   });
   el("shareButton").addEventListener("click", () => {
     el("shareError").textContent = "";
+    el("shareEmail").value = "";
     el("shareDialog").showModal();
+  });
+  el("cancelShare").addEventListener("click", () => {
+    el("shareEmail").value = "";
+    el("shareError").textContent = "";
+    el("shareDialog").close();
+  });
+  el("shareDialog").addEventListener("cancel", () => {
+    el("shareEmail").value = "";
+    el("shareError").textContent = "";
   });
   el("shareForm").addEventListener("submit", async event => {
     event.preventDefault();

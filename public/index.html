@@ -29,19 +29,43 @@
     </header>
 
     <div class="toolbar" role="toolbar" aria-label="Formatting toolbar">
+      <button data-command="undo" title="Undo (Ctrl+Z)">↶</button>
+      <button data-command="redo" title="Redo (Ctrl+Y)">↷</button>
+      <span class="divider"></span>
       <select id="formatBlock" aria-label="Text style">
         <option value="p">Normal text</option>
         <option value="h1">Heading 1</option>
         <option value="h2">Heading 2</option>
         <option value="h3">Heading 3</option>
       </select>
+      <select id="fontSize" aria-label="Font size">
+        <option value="">Font size</option>
+        <option value="1">Small</option>
+        <option value="3">Normal</option>
+        <option value="5">Large</option>
+        <option value="7">Extra large</option>
+      </select>
       <span class="divider"></span>
       <button data-command="bold" title="Bold"><b>B</b></button>
       <button data-command="italic" title="Italic"><i>I</i></button>
       <button data-command="underline" title="Underline"><u>U</u></button>
+      <button data-command="strikeThrough" title="Strikethrough"><s>S</s></button>
+      <button data-command="subscript" title="Subscript">X<sub>2</sub></button>
+      <button data-command="superscript" title="Superscript">X<sup>2</sup></button>
+      <input id="textColor" class="color-input" type="color" value="#172033" title="Text color" aria-label="Text color">
+      <input id="highlightColor" class="color-input" type="color" value="#fff2a8" title="Highlight color" aria-label="Highlight color">
       <span class="divider"></span>
       <button data-command="insertUnorderedList" title="Bulleted list">≡</button>
       <button data-command="insertOrderedList" title="Numbered list">1.</button>
+      <button data-command="indent" title="Increase indent">→|</button>
+      <button data-command="outdent" title="Decrease indent">|←</button>
+      <span class="divider"></span>
+      <button data-command="justifyLeft" title="Align left">≡</button>
+      <button data-command="justifyCenter" title="Align center">≡</button>
+      <button data-command="justifyRight" title="Align right">≡</button>
+      <button data-command="removeFormat" title="Clear formatting">A×</button>
+      <button id="printDocument" title="Print or save as PDF">Print</button>
+      <button id="deleteDocument" class="delete-button" title="Delete document">Delete</button>
     </div>
 
     <section class="editor-wrap">
@@ -56,7 +80,7 @@
       <input id="shareEmail" type="email" placeholder="maya.chen@example.com" required>
       <div id="shareError" class="error"></div>
       <div class="dialog-actions">
-        <button value="cancel" class="secondary">Cancel</button>
+        <button type="button" id="cancelShare" class="secondary">Cancel</button>
         <button id="shareSubmit" value="default" class="share-button">Share</button>
       </div>
     </form>

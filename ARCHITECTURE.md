@@ -6,6 +6,7 @@ The implementation prioritizes a coherent end-to-end document workflow over broa
 ## Structure
 - `server.js` is a dependency-free Node HTTP server with a small REST API and static-file server.
 - `public/` contains the responsive editor UI. `contenteditable` preserves browser-rich-text structure and keeps the editor implementation lightweight.
+- Keyboard behavior and paste handling remain native where possible, avoiding custom shortcuts for copy, cut, select-all, Enter, and Delete.
 - `data.json` is the local persistence store. Document IDs, owner IDs, shared-user IDs, title, HTML content, and update time are persisted as JSON.
 - `test/` uses Node's built-in test runner, avoiding new runtime dependencies.
 

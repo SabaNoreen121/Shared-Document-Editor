@@ -79,6 +79,15 @@ function textToHtml(text) {
     : "<p><br></p>").join("");
 }
 
+function sanitizeDocumentHtml(html) {
+  return String(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(["']).*?\1/gi, "")
+    .replace(/\s(?:href|src)\s*=\s*(["'])javascript:[\s\S]*?\1/gi, "")
+    .replace(/<(?:iframe|object|embed|form|input|button)[^>]*>[\s\S]*?(?:<\/(?:iframe|object|embed|form|input|button)>|$)/gi, "");
+}
+
 function sendStatic(req, res) {
   const url = new URL(req.url, "http://localhost");
   let relative = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
@@ -150,10 +159,17 @@ async function handleApi(req, res) {
         if (!String(body.title).trim()) return json(res, 400, { error: "Title is required" });
         doc.title = String(body.title).trim().slice(0, 160);
       }
-      if (body.content !== undefined) doc.content = String(body.content).slice(0, 500_000);
+      if (body.content !== undefined) doc.content = sanitizeDocumentHtml(body.content).slice(0, 500_000);
       doc.updatedAt = new Date().toISOString();
       writeData(data);
       return json(res, 200, { ...doc, relation: doc.ownerId === user.id ? "owned" : "shared" });
+    }
+
+    if (req.method === "DELETE") {
+      if (doc.ownerId !== user.id) return json(res, 403, { error: "Only the owner can delete" });
+      data.documents = data.documents.filter(item => item.id !== doc.id);
+      writeData(data);
+      return json(res, 200, { deleted: true, id: doc.id });
     }
   }
 
@@ -206,4 +222,4 @@ if (require.main === module) {
   server.listen(port, () => console.log(`Shared Document Editor listening on http://localhost:${port}`));
 }
 
-module.exports = { server, readData, visibleDocuments, textToHtml };
+module.exports = { server, readData, visibleDocuments, textToHtml, sanitizeDocumentHtml };

@@ -5,6 +5,10 @@ A lightweight collaborative document editor for the Ajaia LLC Full Stack Product
 ## Features
 - Create, rename, edit, autosave, and reopen rich-text documents
 - Bold, italic, underline, headings, bulleted lists, and numbered lists
+- Undo/redo, strikethrough, subscript, superscript, font size, text/highlight colors
+- Left/center/right alignment, indentation, clear formatting, and print/PDF
+- Native Ctrl+C, Ctrl+A, Enter, Backspace, Undo/Redo, and Ctrl+S save behavior
+- Delete owned documents from the toolbar
 - Import `.txt` and `.md` files as new documents (maximum 1 MB)
 - Simulated seeded-user login with owned/shared document distinctions
 - Persistent JSON storage and document sharing

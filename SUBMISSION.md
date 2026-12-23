@@ -12,6 +12,10 @@
 - Create and open documents
 - Rename and autosave documents
 - Rich-text formatting
+- Undo/redo, text colors, highlight, text styles, alignment, indentation, and clear formatting
+- Ctrl+S save and native copy, select-all, Enter, Backspace, and Delete behavior
+- Print/PDF toolbar action
+- Delete owned documents
 - `.txt` and `.md` import
 - Refresh persistence
 - Seeded user switching

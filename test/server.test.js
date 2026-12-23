@@ -21,3 +21,9 @@ test("textToHtml creates safe paragraphs and preserves line breaks", () => {
   const { textToHtml } = require("../server");
   assert.equal(textToHtml("Hello <team>\n\nWorld"), "<p>Hello &lt;team&gt;</p><p><br></p><p>World</p>");
 });
+
+test("sanitizeDocumentHtml removes scripts and event handlers", () => {
+  const { sanitizeDocumentHtml } = require("../server");
+  const sanitized = sanitizeDocumentHtml('<p onclick="alert(1)">Hello</p><script>alert(2)</script>');
+  assert.equal(sanitized, "<p>Hello</p>");
+});

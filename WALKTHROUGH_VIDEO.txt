@@ -1,1 +1,4 @@
 Walkthrough video pending public upload.
+Walkthrough video pending public upload.
+Suggested duration: 3-5 minutes.
+Record by opening the live URL and demonstrating signup/login, create/edit/save, rich-text formatting, TXT/DOCX import, sharing, and owned/shared distinctions.

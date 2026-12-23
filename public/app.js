@@ -1,10 +1,10 @@
-const state = { userId: localStorage.getItem("ajaiaUser") || "saba", documentId: null, saveTimer: null, dirty: false };
+const state = { user: null, documentId: null, saveTimer: null, dirty: false, authMode: "login", authBound: false };
 const el = id => document.getElementById(id);
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
-    headers: { "Content-Type": "application/json", "x-user-id": state.userId, ...(options.headers || {}) }
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Request failed");
@@ -18,16 +18,72 @@ function toast(message) {
 }
 
 async function init() {
-  const { users } = await api("/api/users");
-  el("userSelect").innerHTML = users.map(user =>
-    `<option value="${user.id}" ${user.id === state.userId ? "selected" : ""}>${user.name}</option>`).join("");
-  el("userSelect").addEventListener("change", async event => {
-    state.userId = event.target.value;
-    localStorage.setItem("ajaiaUser", state.userId);
-    await loadDocuments();
-  });
+  try {
+    const session = await api("/api/session");
+    if (!session.user) {
+      openAuth("login");
+      bindAuthEvents();
+      return;
+    }
+    state.user = session.user;
+  } catch {
+    openAuth("login");
+    bindAuthEvents();
+    return;
+  }
+  setupAuthenticatedApp();
+}
+
+async function setupAuthenticatedApp() {
+  bindAuthEvents();
+  el("accountButton").textContent = state.user.name;
+  el("accountButton").title = `${state.user.email} — sign out`;
   await loadDocuments();
   bindEvents();
+}
+
+function openAuth(mode) {
+  state.authMode = mode;
+  el("authName").value = "";
+  el("authEmail").value = "";
+  el("authPassword").value = "";
+  el("authError").textContent = "";
+  const signup = mode === "signup";
+  el("nameField").hidden = !signup;
+  el("authName").required = signup;
+  el("authPassword").autocomplete = signup ? "new-password" : "current-password";
+  el("authTitle").textContent = signup ? "Create your account" : "Welcome back";
+  el("authSubtitle").textContent = signup ? "Create an account to start sharing documents." : "Sign in to open and share documents.";
+  el("authSubmit").textContent = signup ? "Create account" : "Sign in";
+  el("authMode").textContent = signup ? "Already have an account? Sign in" : "Create an account";
+  el("authDialog").showModal();
+}
+
+function bindAuthEvents() {
+  if (state.authBound) return;
+  state.authBound = true;
+  el("authMode").addEventListener("click", () => openAuth(state.authMode === "login" ? "signup" : "login"));
+  el("authForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    el("authError").textContent = "";
+    const signup = state.authMode === "signup";
+    const body = {
+      email: el("authEmail").value,
+      password: el("authPassword").value,
+      ...(signup ? { name: el("authName").value } : {})
+    };
+    try {
+      const result = await api(signup ? "/api/auth/signup" : "/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+      state.user = result.user;
+      el("authDialog").close();
+      await setupAuthenticatedApp();
+    } catch (error) {
+      el("authError").textContent = error.message;
+    }
+  });
 }
 
 async function loadDocuments(preferredId) {
@@ -91,6 +147,13 @@ async function saveDocument() {
 }
 
 function bindEvents() {
+  el("accountButton").addEventListener("click", async () => {
+    if (!window.confirm("Sign out of Shared Document Editor?")) return;
+    await api("/api/auth/logout", { method: "POST" });
+    state.user = null;
+    state.documentId = null;
+    openAuth("login");
+  });
   el("newDocument").addEventListener("click", async () => {
     const doc = await api("/api/documents", { method: "POST" });
     await loadDocuments(doc.id);
@@ -126,7 +189,61 @@ function bindEvents() {
     scheduleSave();
   });
   el("fontSize").addEventListener("change", event => {
-    if (event.target.value) document.execCommand("fontSize", false, event.target.value);
+    if (!event.target.value) return;
+    const size = `${event.target.value}pt`;
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount) {
+      const range = selection.getRangeAt(0);
+      if (!range.collapsed) {
+        const span = document.createElement("span");
+        span.style.fontSize = size;
+        try {
+          range.surroundContents(span);
+        } catch {
+          span.appendChild(range.extractContents());
+          range.insertNode(span);
+        }
+        range.selectNodeContents(span);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } else {
+        const span = document.createElement("span");
+        span.style.fontSize = size;
+        span.appendChild(document.createTextNode("\u200B"));
+        range.insertNode(span);
+        range.setStartAfter(span);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+    el("editor").focus();
+    scheduleSave();
+  });
+  el("listStyle").addEventListener("change", event => {
+    const style = event.target.value;
+    if (!style) return;
+    const selection = window.getSelection();
+    let list = null;
+    if (selection && selection.rangeCount) {
+      const anchor = selection.anchorNode;
+      if (anchor) {
+        const container = anchor.nodeType === Node.TEXT_NODE
+          ? anchor.parentElement
+          : anchor;
+        list = container?.closest("ul,ol");
+      }
+    }
+    if (!list) {
+      list = el("editor").querySelector("ul:last-of-type, ol:last-of-type");
+    }
+    if (!list) {
+      document.execCommand(style === "decimal" || style.includes("alpha") || style.includes("roman")
+        ? "insertOrderedList"
+        : "insertUnorderedList", false);
+      list = container.closest("ul,ol");
+    }
+    if (list) list.style.listStyleType = style;
     el("editor").focus();
     scheduleSave();
   });
@@ -183,11 +300,30 @@ function bindEvents() {
   el("fileInput").addEventListener("change", async event => {
     const file = event.target.files[0];
     if (!file) return;
-    if (file.size > 1_000_000) return toast("Choose a text file under 1 MB");
-    const text = await file.text();
-    const title = file.name.replace(/\.(txt|md)$/i, "");
+    const isTxt = /\.txt$/i.test(file.name);
+    const isDocx = /\.docx$/i.test(file.name);
+    if (!isTxt && !isDocx) return toast("Choose a .txt or .docx file");
+    const maxSize = isDocx ? 5_000_000 : 1_000_000;
+    if (file.size > maxSize) return toast(isDocx ? "Choose a DOCX file under 5 MB" : "Choose a text file under 1 MB");
+    const title = file.name.replace(/\.(txt|docx)$/i, "");
+    let body;
     try {
-      const doc = await api("/api/import", { method: "POST", body: JSON.stringify({ title, content: text }) });
+      if (isTxt) {
+        body = { title, content: await file.text(), importType: "text" };
+      } else {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 8192) {
+          binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+        }
+        body = {
+          title,
+          content: btoa(binary),
+          importType: "docx",
+          encoding: "base64"
+        };
+      }
+      const doc = await api("/api/import", { method: "POST", body: JSON.stringify(body) });
       await loadDocuments(doc.id);
       toast("File imported");
     } catch (error) { toast(error.message); }

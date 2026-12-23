@@ -10,8 +10,8 @@
   <aside class="sidebar">
     <div class="brand"><div class="brand-mark">S</div><span>Shared Document Editor</span></div>
     <button id="newDocument" class="new-button"><span>＋</span> New document</button>
-    <label class="import-button" for="fileInput">⇧ Import .txt or .md</label>
-    <input id="fileInput" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+    <label class="import-button" for="fileInput">⇧ Import .txt or .docx</label>
+    <input id="fileInput" type="file" accept=".txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
     <div class="section-heading">Documents</div>
     <nav id="documentList" class="document-list"></nav>
   </aside>
@@ -23,7 +23,7 @@
         <div id="saveStatus" class="save-status">Saved</div>
       </div>
       <div class="actions">
-        <select id="userSelect" class="user-select" aria-label="Current user"></select>
+        <button id="accountButton" class="account-button" type="button"></button>
         <button id="shareButton" class="share-button">Share</button>
       </div>
     </header>
@@ -37,13 +37,27 @@
         <option value="h1">Heading 1</option>
         <option value="h2">Heading 2</option>
         <option value="h3">Heading 3</option>
+        <option value="h4">Heading 4</option>
+        <option value="h5">Heading 5</option>
+        <option value="h6">Heading 6</option>
       </select>
       <select id="fontSize" aria-label="Font size">
         <option value="">Font size</option>
-        <option value="1">Small</option>
-        <option value="3">Normal</option>
-        <option value="5">Large</option>
-        <option value="7">Extra large</option>
+        <option value="8">8</option>
+        <option value="9">9</option>
+        <option value="10">10</option>
+        <option value="11">11</option>
+        <option value="12">12</option>
+        <option value="14">14</option>
+        <option value="16">16</option>
+        <option value="18">18</option>
+        <option value="20">20</option>
+        <option value="24">24</option>
+        <option value="28">28</option>
+        <option value="32">32</option>
+        <option value="36">36</option>
+        <option value="48">48</option>
+        <option value="72">72</option>
       </select>
       <span class="divider"></span>
       <button data-command="bold" title="Bold"><b>B</b></button>
@@ -57,6 +71,17 @@
       <span class="divider"></span>
       <button data-command="insertUnorderedList" title="Bulleted list">≡</button>
       <button data-command="insertOrderedList" title="Numbered list">1.</button>
+      <select id="listStyle" aria-label="List style">
+        <option value="">List style</option>
+        <option value="disc">● Bullet</option>
+        <option value="circle">○ Circle</option>
+        <option value="square">■ Square</option>
+        <option value="decimal">1. Number</option>
+        <option value="lower-alpha">a. Letter</option>
+        <option value="upper-alpha">A. Letter</option>
+        <option value="lower-roman">i. Roman</option>
+        <option value="upper-roman">I. Roman</option>
+      </select>
       <button data-command="indent" title="Increase indent">→|</button>
       <button data-command="outdent" title="Decrease indent">|←</button>
       <span class="divider"></span>
@@ -83,6 +108,25 @@
         <button type="button" id="cancelShare" class="secondary">Cancel</button>
         <button id="shareSubmit" value="default" class="share-button">Share</button>
       </div>
+    </form>
+  </dialog>
+  <dialog id="authDialog" class="auth-dialog">
+    <form id="authForm" class="auth-form">
+      <div class="brand auth-brand"><div class="brand-mark">S</div><span>Shared Document Editor</span></div>
+      <h2 id="authTitle">Welcome back</h2>
+      <p id="authSubtitle">Sign in to open and share documents.</p>
+      <label id="nameField" hidden>Name
+        <input id="authName" type="text" autocomplete="name" minlength="2">
+      </label>
+      <label>Email
+        <input id="authEmail" type="email" autocomplete="email" required>
+      </label>
+      <label>Password
+        <input id="authPassword" type="password" autocomplete="current-password" minlength="8" required>
+      </label>
+      <div id="authError" class="error"></div>
+      <button id="authSubmit" type="submit" class="share-button">Sign in</button>
+      <button id="authMode" type="button" class="auth-mode">Create an account</button>
     </form>
   </dialog>
   <div id="toast" class="toast"></div>

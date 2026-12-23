@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shared Document Editor</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">S</div><span>Shared Document Editor</span></div>
+    <button id="newDocument" class="new-button"><span>＋</span> New document</button>
+    <label class="import-button" for="fileInput">⇧ Import .txt or .md</label>
+    <input id="fileInput" type="file" accept=".txt,.md,text/plain,text/markdown" hidden>
+    <div class="section-heading">Documents</div>
+    <nav id="documentList" class="document-list"></nav>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="document-meta">
+        <input id="titleInput" class="title-input" value="Untitled document" maxlength="160" aria-label="Document title">
+        <div id="saveStatus" class="save-status">Saved</div>
+      </div>
+      <div class="actions">
+        <select id="userSelect" class="user-select" aria-label="Current user"></select>
+        <button id="shareButton" class="share-button">Share</button>
+      </div>
+    </header>
+
+    <div class="toolbar" role="toolbar" aria-label="Formatting toolbar">
+      <select id="formatBlock" aria-label="Text style">
+        <option value="p">Normal text</option>
+        <option value="h1">Heading 1</option>
+        <option value="h2">Heading 2</option>
+        <option value="h3">Heading 3</option>
+      </select>
+      <span class="divider"></span>
+      <button data-command="bold" title="Bold"><b>B</b></button>
+      <button data-command="italic" title="Italic"><i>I</i></button>
+      <button data-command="underline" title="Underline"><u>U</u></button>
+      <span class="divider"></span>
+      <button data-command="insertUnorderedList" title="Bulleted list">≡</button>
+      <button data-command="insertOrderedList" title="Numbered list">1.</button>
+    </div>
+
+    <section class="editor-wrap">
+      <article id="editor" class="editor" contenteditable="true" spellcheck="true"></article>
+    </section>
+  </main>
+
+  <dialog id="shareDialog">
+    <form id="shareForm" method="dialog">
+      <div class="dialog-title">Share document</div>
+      <p>Invite one of the seeded users by email.</p>
+      <input id="shareEmail" type="email" placeholder="maya.chen@example.com" required>
+      <div id="shareError" class="error"></div>
+      <div class="dialog-actions">
+        <button value="cancel" class="secondary">Cancel</button>
+        <button id="shareSubmit" value="default" class="share-button">Share</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

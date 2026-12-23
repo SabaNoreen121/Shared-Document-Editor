@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: shared-document-editor
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AJAIA_DATA_FILE
+        value: /var/data/data.json
+    disk:
+      name: ajaia-data
+      mountPath: /var/data
+      sizeGB: 1

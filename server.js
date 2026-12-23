@@ -1,0 +1,209 @@
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+const PUBLIC_DIR = path.join(__dirname, "public");
+const DATA_FILE = process.env.AJAIA_DATA_FILE || path.join(__dirname, "data.json");
+
+const seededUsers = [
+  { id: "saba", name: "Saba Noreen", email: "saba79565noreen@gmail.com" },
+  { id: "maya", name: "Maya Chen", email: "maya.chen@example.com" },
+  { id: "liam", name: "Liam Patel", email: "liam.patel@example.com" }
+];
+
+const defaultData = {
+  users: seededUsers,
+  documents: [
+    {
+      id: "welcome",
+      title: "Welcome to Shared Document Editor",
+      content: "<h1>Welcome to Shared Document Editor</h1><p>Create, format, upload, and share documents with your team.</p><ul><li>Choose a document from the sidebar</li><li>Edit and save your work</li><li>Share with Maya or Liam</li></ul>",
+      ownerId: "saba",
+      sharedWith: [],
+      updatedAt: "2026-12-23T18:30:00.000Z"
+    }
+  ]
+};
+
+function readData() {
+  if (!fs.existsSync(DATA_FILE)) {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(defaultData, null, 2));
+  }
+  return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+}
+
+function writeData(data) {
+  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+}
+
+function json(res, status, value) {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(value));
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let body = "";
+    req.on("data", chunk => {
+      body += chunk;
+      if (body.length > 2_000_000) reject(new Error("Request too large"));
+    });
+    req.on("end", () => {
+      try { resolve(body ? JSON.parse(body) : {}); } catch { reject(new Error("Invalid JSON")); }
+    });
+  });
+}
+
+function currentUser(req) {
+  const id = req.headers["x-user-id"];
+  const data = readData();
+  return data.users.find(user => user.id === id) || data.users[0];
+}
+
+function visibleDocuments(data, userId) {
+  return data.documents
+    .filter(doc => doc.ownerId === userId || doc.sharedWith.includes(userId))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+  }[char]));
+}
+
+function textToHtml(text) {
+  return String(text).split(/\r?\n/).map(line => line.trim()
+    ? `<p>${escapeHtml(line)}</p>`
+    : "<p><br></p>").join("");
+}
+
+function sendStatic(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  let relative = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
+  const filePath = path.resolve(PUBLIC_DIR, relative);
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep)) return json(res, 403, { error: "Forbidden" });
+  fs.readFile(filePath, (error, content) => {
+    if (error) return json(res, 404, { error: "Not found" });
+    const type = filePath.endsWith(".css") ? "text/css"
+      : filePath.endsWith(".js") ? "text/javascript"
+      : "text/html";
+    res.writeHead(200, { "Content-Type": `${type}; charset=utf-8` });
+    res.end(content);
+  });
+}
+
+async function handleApi(req, res) {
+  const url = new URL(req.url, "http://localhost");
+  const parts = url.pathname.split("/").filter(Boolean);
+  const user = currentUser(req);
+
+  if (req.method === "GET" && url.pathname === "/api/users") {
+    return json(res, 200, { users: readData().users });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/session") {
+    return json(res, 200, { user });
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/documents") {
+    const data = readData();
+    const documents = visibleDocuments(data, user.id).map(doc => ({
+      ...doc,
+      relation: doc.ownerId === user.id ? "owned" : "shared"
+    }));
+    return json(res, 200, { documents });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/documents") {
+    const data = readData();
+    const now = new Date().toISOString();
+    const doc = {
+      id: crypto.randomUUID(),
+      title: "Untitled document",
+      content: "<p><br></p>",
+      ownerId: user.id,
+      sharedWith: [],
+      updatedAt: now
+    };
+    data.documents.push(doc);
+    writeData(data);
+    return json(res, 201, { ...doc, relation: "owned" });
+  }
+
+  if (parts[1] === "documents" && parts.length === 3) {
+    const data = readData();
+    const doc = data.documents.find(item => item.id === parts[2]);
+    if (!doc) return json(res, 404, { error: "Document not found" });
+    if (doc.ownerId !== user.id && !doc.sharedWith.includes(user.id)) {
+      return json(res, 403, { error: "Access denied" });
+    }
+
+    if (req.method === "GET") {
+      return json(res, 200, { ...doc, relation: doc.ownerId === user.id ? "owned" : "shared" });
+    }
+
+    if (req.method === "PUT") {
+      const body = await readJson(req);
+      if (body.title !== undefined) {
+        if (!String(body.title).trim()) return json(res, 400, { error: "Title is required" });
+        doc.title = String(body.title).trim().slice(0, 160);
+      }
+      if (body.content !== undefined) doc.content = String(body.content).slice(0, 500_000);
+      doc.updatedAt = new Date().toISOString();
+      writeData(data);
+      return json(res, 200, { ...doc, relation: doc.ownerId === user.id ? "owned" : "shared" });
+    }
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/share") {
+    const body = await readJson(req);
+    const data = readData();
+    const doc = data.documents.find(item => item.id === body.documentId);
+    if (!doc) return json(res, 404, { error: "Document not found" });
+    if (doc.ownerId !== user.id) return json(res, 403, { error: "Only the owner can share" });
+    const target = data.users.find(item => item.email.toLowerCase() === String(body.email || "").trim().toLowerCase());
+    if (!target) return json(res, 404, { error: "No seeded user found with that email" });
+    if (target.id === doc.ownerId) return json(res, 400, { error: "You cannot share with yourself" });
+    if (!doc.sharedWith.includes(target.id)) doc.sharedWith.push(target.id);
+    writeData(data);
+    return json(res, 200, { sharedWith: doc.sharedWith });
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/import") {
+    const body = await readJson(req);
+    const title = String(body.title || "Imported document").trim().slice(0, 160);
+    if (!String(body.content || "").trim()) return json(res, 400, { error: "File is empty" });
+    const data = readData();
+    const doc = {
+      id: crypto.randomUUID(),
+      title,
+      content: textToHtml(body.content),
+      ownerId: user.id,
+      sharedWith: [],
+      updatedAt: new Date().toISOString()
+    };
+    data.documents.push(doc);
+    writeData(data);
+    return json(res, 201, { ...doc, relation: "owned" });
+  }
+
+  return json(res, 404, { error: "Endpoint not found" });
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (req.url.startsWith("/api/")) await handleApi(req, res);
+    else sendStatic(req, res);
+  } catch (error) {
+    json(res, 500, { error: error.message || "Unexpected server error" });
+  }
+});
+
+if (require.main === module) {
+  const port = Number(process.env.PORT || 3000);
+  server.listen(port, () => console.log(`Shared Document Editor listening on http://localhost:${port}`));
+}
+
+module.exports = { server, readData, visibleDocuments, textToHtml };
